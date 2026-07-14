@@ -180,3 +180,54 @@ Source: Mozilla Widevine CDM
 EOF
 
 success "Widevine CDM installed successfully"
+
+# -------------------------
+# Register CDM with per-user browser profiles
+# -------------------------
+register_for_profile() {
+  local cfg_dir="$1"
+  local target="$cfg_dir/WidevineCdm/latest-component-updated-widevine-cdm"
+  mkdir -p "$(dirname "$target")"
+  printf '{"Path":"%s"}' "$INSTALL_DIR" > "$target"
+  chown --reference="$cfg_dir" "$target" 2>/dev/null || true
+  echo "   -> $target"
+}
+
+info "Registering CDM with installed Chromium-based browsers"
+
+# Known profile folder names for common Chromium-based browsers.
+# Add more here if you use something not listed.
+KNOWN_BROWSER_DIRS=(
+  chromium
+  chromium-browser
+  google-chrome
+  google-chrome-beta
+  google-chrome-unstable
+  brave
+  BraveSoftware/Brave-Browser
+  vivaldi
+  microsoft-edge
+  net.imput.helium
+  ungoogled-chromium
+  Slimjet
+)
+
+for home_dir in /home/*; do
+  [[ -d "$home_dir/.config" ]] || continue
+  for browser in "${KNOWN_BROWSER_DIRS[@]}"; do
+    cfg="$home_dir/.config/$browser"
+    [[ -d "$cfg" ]] && register_for_profile "$cfg"
+  done
+done
+
+# Also handle root's own home, and $SUDO_USER if invoked via sudo
+for extra_home in "/root" "${SUDO_USER:+/home/$SUDO_USER}"; do
+  [[ -n "$extra_home" && -d "$extra_home/.config" ]] || continue
+  for browser in "${KNOWN_BROWSER_DIRS[@]}"; do
+    cfg="$extra_home/.config/$browser"
+    [[ -d "$cfg" ]] && register_for_profile "$cfg"
+  done
+done
+
+success "CDM registered with detected browser profiles"
+info "Restart your browser(s) completely (not just close the tab) for the change to take effect"
